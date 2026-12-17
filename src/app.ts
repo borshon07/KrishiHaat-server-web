@@ -9,6 +9,7 @@ import orderRoutes from "./modules/order/order.route.js";
 import paymentRoutes from "./modules/payment/payment.route.js";
 import userRoutes from "./modules/user/user.route.js";
 import dashboardRoutes from "./modules/dashboard/dashboard.route.js";
+import aiRoutes from "./modules/ai/ai.route.js";
 
 const app = express();
 
@@ -30,6 +31,7 @@ app.use("/api/batches", batchRoutes);
 app.use("/api/admin/users", userRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/payment", paymentRoutes);
+app.use("/api/ai", aiRoutes);
 app.use("/api/dashboard", dashboardRoutes);
 app.use(errorHandler);
 
