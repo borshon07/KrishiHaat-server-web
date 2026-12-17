@@ -1,7 +1,10 @@
 import { model, Schema } from "mongoose";
 
 const userSchema = new Schema(
-  { name: String, email: String, role: String, isVerified: Boolean },
+  {
+    name: String, email: String, image: String, role: String, district: String,
+    farmName: String, isVerified: Boolean, createdAt: Date,
+  },
   { collection: "user", strict: false }
 );
 
