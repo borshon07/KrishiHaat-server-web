@@ -6,6 +6,32 @@ import { Order } from "./modules/order/order.model.js";
 import { Payment } from "./modules/payment/payment.model.js";
 import { User } from "./modules/user/user.model.js";
 
+const authUrl = "https://krishi-haat-web.vercel.app";
+const password = "Demo1234";
+
+const accounts = [
+  { email: "admin@krishihaat.com", name: "Admin", role: "user" },
+  { email: "operator1@krishihaat.com", name: "Rahim Uddin", role: "operator", farmName: "Barind Mango Growers" },
+  { email: "operator2@krishihaat.com", name: "Karim Mia", role: "operator", farmName: "Dinajpur Krishi Samity" },
+  { email: "buyer@krishihaat.com", name: "Demo Buyer", role: "user" },
+];
+
+const ensureAccount = async (account: (typeof accounts)[number]) => {
+  const found = await User.findOne({ email: account.email });
+  if (found) return found;
+
+  const res = await fetch(`${authUrl}/api/auth/sign-up/email`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: authUrl },
+    body: JSON.stringify({ ...account, password, phone: "01700000000", district: "Dinajpur" }),
+  });
+  if (!res.ok) throw new Error(`${account.email}: ${res.status} ${await res.text()}`);
+
+  const created = await User.findOne({ email: account.email });
+  if (!created) throw new Error("Website and server are using different databases");
+  return created;
+};
+
 // name, category, season, district, price
 const items = [
   ["Himsagar Mango", "Fruit", "May to July", "Rajshahi", 120],
@@ -18,28 +44,29 @@ const items = [
   ["Amrapali Mango", "Fruit", "June to August", "Naogaon", 110],
 ] as const;
 
-// পরে ImgBB-এর আসল ছবির link বসাও
 const picture = (name: string) => `https://placehold.co/800x600/15803d/white.png?text=${encodeURIComponent(name)}`;
 
 async function seed() {
   await connectDB();
 
-  if (await Order.exists({ tranId: /^SEED/ })) {
-    console.log("Already seeded");
-    return;
-  }
-
-  const [op1, op2, buyer, admin] = await Promise.all(
-    ["operator1", "operator2", "buyer", "admin"].map((n) => User.findOne({ email: `${n}@krishihaat.com` }))
-  );
-  if (!op1 || !op2 || !buyer || !admin) throw new Error("Register the four accounts first");
+  const users = [];
+  for (const account of accounts) users.push(await ensureAccount(account));
+  const [admin, op1, op2, buyer] = users;
 
   await User.updateOne({ _id: admin._id }, { role: "admin" });
-  await User.updateMany({ _id: { $in: [op1._id, op2._id] } }, { isVerified: true });
+  await User.updateOne({ _id: op1._id }, { role: "operator", isVerified: true, farmName: accounts[1].farmName });
+  await User.updateOne({ _id: op2._id }, { role: "operator", isVerified: true, farmName: accounts[2].farmName });
+  console.log("Accounts ready");
+
+  if (await Order.exists({ tranId: /^SEED/ })) {
+    console.log("Data already seeded");
+    return;
+  }
 
   for (let i = 0; i < 12; i++) {
     const [name, category, season, district, price] = items[i % items.length];
     const operator = i % 2 === 0 ? op1 : op2;
+    const farmName = i % 2 === 0 ? accounts[1].farmName! : accounts[2].farmName!;
     const crop = await Crop.findOneAndUpdate(
       { name },
       { $setOnInsert: { name, category, season, image: picture(name), description: `Fresh ${name} from ${district}.` } },
@@ -59,14 +86,13 @@ async function seed() {
       image: picture(name),
       totalKg, availableKg: totalKg - soldKg,
       pricePerKg: price, minOrderKg: 5, deliveryCharge: 80,
-      operatorName: String(operator.name), operatorEmail: String(operator.email),
-      farmName: String(operator.farmName),
+      operatorName: String(operator.name), operatorEmail: String(operator.email), farmName,
     });
 
     if (!soldKg) continue;
     const order = await Order.create({
       batchId: batch._id, batchTitle: batch.title, cropName: name, image: batch.image, harvestDate,
-      operatorEmail: batch.operatorEmail, farmName: batch.farmName,
+      operatorEmail: batch.operatorEmail, farmName,
       buyerName: String(buyer.name), buyerEmail: String(buyer.email), buyerPhone: "01700000000",
       deliveryAddress: "Road 5, Dhanmondi", deliveryDistrict: "Dhaka",
       quantityKg: soldKg, pricePerKg: price, deliveryCharge: 80,
@@ -76,7 +102,7 @@ async function seed() {
     });
     await Payment.create({
       orderId: order._id, batchId: batch._id, tranId: order.tranId, valId: `SEEDVAL${i}`,
-      amount: order.totalAmount, status: "VALID", cardType: "bKash",
+      amount: order.totalAmount, status: "VALID", cardType: "card",
       buyerEmail: order.buyerEmail, operatorEmail: order.operatorEmail, cropName: name,
     });
   }
