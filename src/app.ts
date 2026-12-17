@@ -11,8 +11,12 @@ app.use(express.json());
 app.use(express.urlencoded({ extended: true })); // SSLCommerz form data
 
 app.use(async (_req, _res, next) => {
-  await connectDB();
-  next();
+  try {
+    await connectDB();
+    next();
+  } catch (error) {
+    next(error);
+  }
 });
 
 app.get("/", (_req, res) => {
