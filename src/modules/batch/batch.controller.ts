@@ -5,8 +5,8 @@ import * as service from "./batch.service.js";
 const send = (res: Response, data: unknown, status = 200) =>
   res.status(status).json({ success: true, data });
 
-export const list = async (_req: Request, res: Response) => {
-  send(res, await service.getOpenBatches());
+export const list = async (req: Request, res: Response) => {
+  send(res, await service.getOpenBatches(req.query));
 };
 
 export const mine = async (req: Request, res: Response) => {

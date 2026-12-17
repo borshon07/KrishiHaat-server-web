@@ -12,6 +12,13 @@ const transitions = {
   delivered: { from: "dispatched", orderFrom: "dispatched", orderUpdate: { status: "delivered" } },
 } as const;
 
+const sorts: Record<string, Record<string, 1 | -1>> = {
+  latest: { createdAt: -1, _id: -1 },
+  "price-asc": { pricePerKg: 1, _id: 1 },
+  "price-desc": { pricePerKg: -1, _id: 1 },
+  "harvest-soon": { harvestDate: 1, _id: 1 },
+};
+
 const parse = (body: Body) => {
   const data = {
     title: String(body.title ?? "").trim(),
@@ -34,7 +41,26 @@ const parse = (body: Body) => {
   return data;
 };
 
-export const getOpenBatches = () => Batch.find({ status: "open" }).sort({ createdAt: -1 });
+export const getOpenBatches = async (q: Body) => {
+  const page = Math.max(1, Math.floor(Number(q.page)) || 1);
+  const limit = Math.min(50, Math.max(1, Math.floor(Number(q.limit)) || 9));
+  const filter: Body = { status: "open" };
+
+  if (q.search) {
+    const safe = String(q.search).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const regex = new RegExp(safe, "i");
+    filter.$or = [{ title: regex }, { cropName: regex }];
+  }
+  if (q.category) filter.category = String(q.category);
+  if (q.district) filter.district = String(q.district);
+
+  const sort = sorts[String(q.sort)] ?? sorts.latest;
+  const [batches, total] = await Promise.all([
+    Batch.find(filter).sort(sort).skip((page - 1) * limit).limit(limit),
+    Batch.countDocuments(filter),
+  ]);
+  return { batches, total, page, totalPages: Math.ceil(total / limit) };
+};
 
 export const getBatch = (id: string) => Batch.findById(id);
 
