@@ -3,25 +3,24 @@ import express from "express";
 import { config } from "./config/index.js";
 import { connectDB } from "./config/db.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
+import cropRoutes from "./modules/crop/crop.route.js";
 
 const app = express();
 
 app.use(cors({ origin: config.clientUrl, credentials: true }));
 app.use(express.json());
-app.use(express.urlencoded({ extended: true })); // SSLCommerz form data
+app.use(express.urlencoded({ extended: true }));
 
 app.use(async (_req, _res, next) => {
-  try {
-    await connectDB();
-    next();
-  } catch (error) {
-    next(error);
-  }
+  await connectDB();
+  next();
 });
 
 app.get("/", (_req, res) => {
   res.json({ success: true, message: "KrishiHaat server is running" });
 });
+
+app.use("/api/crops", cropRoutes);
 
 app.use(errorHandler);
 
