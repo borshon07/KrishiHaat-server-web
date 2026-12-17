@@ -3,8 +3,10 @@ import express from "express";
 import { config } from "./config/index.js";
 import { connectDB } from "./config/db.js";
 import { errorHandler } from "./middlewares/errorHandler.js";
-import cropRoutes from "./modules/crop/crop.route.js";
 import batchRoutes from "./modules/batch/batch.route.js";
+import cropRoutes from "./modules/crop/crop.route.js";
+import orderRoutes from "./modules/order/order.route.js";
+import paymentRoutes from "./modules/payment/payment.route.js";
 import userRoutes from "./modules/user/user.route.js";
 
 const app = express();
@@ -12,9 +14,6 @@ const app = express();
 app.use(cors({ origin: config.clientUrl, credentials: true }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
-
-app.use("/api/batches", batchRoutes);
-app.use("/api/users", userRoutes);
 
 app.use(async (_req, _res, next) => {
   await connectDB();
@@ -26,6 +25,10 @@ app.get("/", (_req, res) => {
 });
 
 app.use("/api/crops", cropRoutes);
+app.use("/api/batches", batchRoutes);
+app.use("/api/admin/users", userRoutes);
+app.use("/api/orders", orderRoutes);
+app.use("/api/payment", paymentRoutes);
 
 app.use(errorHandler);
 
