@@ -6,4 +6,4 @@ export const getUsers = () =>
     .sort({ createdAt: -1 });
 
 export const setVerified = (id: string, isVerified: boolean) =>
-  User.findOneAndUpdate({ _id: id, role: "operator" }, { isVerified }, { new: true });
+  User.findOneAndUpdate({ _id: id, role: "operator" }, { isVerified }, { returnDocument: "after" });

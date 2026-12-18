@@ -60,14 +60,14 @@ export const confirmPayment = async (sessionId: string) => {
     const claimed = await Order.findOneAndUpdate(
       { _id: order._id, paymentStatus: "unpaid" },
       { status: "confirmed", paymentStatus: "paid" },
-      { session, new: true }
+      { session, returnDocument: "after" }
     );
     if (!claimed) return;
 
     const batch = await Batch.findOneAndUpdate(
       { _id: order.batchId, status: "open", availableKg: { $gte: Number(order.quantityKg) } },
       { $inc: { availableKg: -Number(order.quantityKg) } },
-      { session, new: true }
+      { session, returnDocument: "after" }
     );
     if (!batch) {
       await Order.updateOne(
@@ -88,7 +88,7 @@ export const cancelPayment = async (tranId: string) => {
   const order = await Order.findOneAndUpdate(
     { tranId, status: "pending" },
     { status: "failed" },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (order) await Payment.create(record(order, "CANCELLED"));
   return Order.findOne({ tranId });

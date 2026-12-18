@@ -7,7 +7,7 @@ export const getCrops = (activeOnly: boolean) =>
 export const createCrop = (data: object) => Crop.create(data);
 
 export const updateCrop = (id: string, data: object) =>
-  Crop.findByIdAndUpdate(id, data, { new: true, runValidators: true });
+  Crop.findByIdAndUpdate(id, data, { returnDocument: "after", runValidators: true });
 
 export const isCropUsed = (id: string) =>
   mongoose.connection

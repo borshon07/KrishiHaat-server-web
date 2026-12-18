@@ -100,7 +100,7 @@ export const updateBatch = async (email: string, id: string, body: Body) => {
   const updated = await Batch.findOneAndUpdate(
     { _id: id, status: "open", totalKg: old.totalKg, availableKg: { $gte: old.totalKg - data.totalKg } },
     { $set: data, $inc: { availableKg: data.totalKg - old.totalKg } },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!updated) throw new AppError(409, "Only an open batch can be edited. Reload and try again.");
   return updated;
@@ -114,7 +114,7 @@ export const changeStatus = async (email: string, id: string, next: string) => {
   const batch = await Batch.findOneAndUpdate(
     { _id: id, operatorEmail: email, status: rule.from },
     { status },
-    { new: true }
+    { returnDocument: "after" }
   );
   if (!batch) throw new AppError(409, "This status change is not allowed");
 

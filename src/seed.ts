@@ -70,7 +70,7 @@ async function seed() {
     const crop = await Crop.findOneAndUpdate(
       { name },
       { $setOnInsert: { name, category, season, image: picture(name), description: `Fresh ${name} from ${district}.` } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: "after" }
     );
 
     const status = i === 8 ? "dispatched" : i === 9 ? "delivered" : "open";
