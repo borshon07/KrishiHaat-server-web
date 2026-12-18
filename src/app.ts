@@ -28,6 +28,7 @@ app.use(
       return callback(new Error(`Not allowed by CORS: ${origin}`));
     },
     credentials: true,
+    maxAge: 86400, // browser caches the preflight (OPTIONS) for 24h
   })
 );
 

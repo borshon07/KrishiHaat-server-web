@@ -30,30 +30,36 @@ export const userStats = async (email: string) => {
 };
 
 export const operatorStats = async (email: string) => {
-  const [row] = await Batch.aggregate([
-    { $match: { operatorEmail: email } },
-    {
-      $group: {
-        _id: null,
-        batches: { $sum: 1 },
-        open: { $sum: { $cond: [{ $eq: ["$status", "open"] }, 1, 0] } },
-        kg: { $sum: { $subtract: ["$totalKg", "$availableKg"] } },
+  const [[row], totalRevenue] = await Promise.all([
+    Batch.aggregate([
+      { $match: { operatorEmail: email } },
+      {
+        $group: {
+          _id: null,
+          batches: { $sum: 1 },
+          open: { $sum: { $cond: [{ $eq: ["$status", "open"] }, 1, 0] } },
+          kg: { $sum: { $subtract: ["$totalKg", "$availableKg"] } },
+        },
       },
-    },
+    ]),
+    revenue({ operatorEmail: email }),
   ]);
   return {
     batches: row?.batches ?? 0,
     open: row?.open ?? 0,
     kg: row?.kg ?? 0,
-    revenue: await revenue({ operatorEmail: email }),
+    revenue: totalRevenue,
   };
 };
 
 export const batchOrders = async (email: string, id: string) => {
   const batch = await Batch.findOne({ _id: id, operatorEmail: email });
   if (!batch) throw new AppError(404, "Batch not found");
-  const orders = await Order.find({ batchId: batch._id, paymentStatus: { $ne: "unpaid" } }).sort({ createdAt: -1 });
-  return { batch, orders, revenue: await revenue({ batchId: batch._id }) };
+  const [orders, batchRevenue] = await Promise.all([
+    Order.find({ batchId: batch._id, paymentStatus: { $ne: "unpaid" } }).sort({ createdAt: -1 }),
+    revenue({ batchId: batch._id }),
+  ]);
+  return { batch, orders, revenue: batchRevenue };
 };
 
 export const myPayments = (email: string) => Payment.find({ buyerEmail: email }).sort({ createdAt: -1 });
@@ -79,7 +85,10 @@ export const adminStats = async () => {
 
 export const adminBatches = () => Batch.find().sort({ createdAt: -1 });
 
-export const adminPayments = async () => ({
-  payments: await Payment.find().sort({ createdAt: -1 }),
-  revenue: await revenue(),
-});
+export const adminPayments = async () => {
+  const [payments, total] = await Promise.all([
+    Payment.find().sort({ createdAt: -1 }),
+    revenue(),
+  ]);
+  return { payments, revenue: total };
+};

@@ -22,4 +22,7 @@ const batchSchema = new Schema(
   { timestamps: true }
 );
 
+batchSchema.index({ status: 1, createdAt: -1 });
+batchSchema.index({ operatorEmail: 1, createdAt: -1 });
+
 export const Batch = model("Batch", batchSchema);
