@@ -13,13 +13,34 @@ import userRoutes from "./modules/user/user.route.js";
 
 const app = express();
 
-app.use(cors({ origin: config.clientUrl, credentials: true }));
+const allowedOrigins = [
+  "http://localhost:3000",
+  "https://krishi-haat-web.vercel.app",
+  ...(config.clientUrl ? config.clientUrl.split(",").map((u) => u.trim()) : []),
+].filter(Boolean);
+
+app.use(
+  cors({
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(new Error(`Not allowed by CORS: ${origin}`));
+    },
+    credentials: true,
+  })
+);
+
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 app.use(async (_req, _res, next) => {
-  await connectDB();
-  next();
+  try {
+    await connectDB();
+    next();
+  } catch (err) {
+    next(err);
+  }
 });
 
 app.get("/", (_req, res) => {
