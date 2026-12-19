@@ -8,7 +8,7 @@ This repository is the **Express.js + MongoDB API** of KrishiHaat. Verified farm
 
 | | |
 |---|---|
-| Live API | `<your-server-url>` |
+| Live API | https://krishi-haat-server-web.vercel.app |
 | Live site | https://krishi-haat-web.vercel.app |
 | Server repo | https://github.com/borshon07/KrishiHaat-server-web |
 | Client repo | https://github.com/borshon07/KrishiHaat-client-web |
@@ -17,25 +17,34 @@ This repository is the **Express.js + MongoDB API** of KrishiHaat. Verified farm
 
 | Role | Email | Password |
 |---|---|---|
-| Admin | `admin@krishihaat.com` | `<password>` |
-| Operator (verified) | `operator1@krishihaat.com` | `<password>` |
-| Operator (verified) | `operator2@krishihaat.com` | `<password>` |
-| User (Buyer) | `buyer@krishihaat.com` | `<password>` |
+| Admin | `admin@krishihaat.com` | `Demo1234` |
+| Operator (verified) | `operator1@krishihaat.com` | `Demo1234` |
+| Operator (verified) | `operator2@krishihaat.com` | `Demo1234` |
+| User (Buyer) | `buyer@krishihaat.com` | `Demo1234` |
 
 ## Key Features
 
-- **Modular architecture:** every feature has its own `route`, `controller`, `service` and Mongoose `model`.
+- **Modular architecture:** every feature lives in its own module with its own `route`, `controller` and `service`, plus a Mongoose `model` where the module owns data.
 - **Token verification and role middlewares:** `verifyToken`, `verifyUser`, `verifyOperator`, `verifyVerifiedOperator` and `verifyAdmin`. A missing or invalid token returns `401`, and a wrong role returns `403`. Data is always filtered by the email from the token, never by an email sent by the client.
 - **Batch rules enforced on the server:** only verified operators can create batches from active crops, status transitions follow Open → Dispatched → Delivered or Open → Cancelled, and an edit cannot lower `totalKg` below the kg already sold.
 - **Server-side search, filter, sort and pagination** for harvest batches.
-- **No overselling:** the payment success route reduces `availableKg` with one atomic `findOneAndUpdate({ availableKg: { $gte: qty } })` inside a transaction. If the kg is gone, the order becomes `cancelled` / `refund_pending` and the payment record is kept for the refund.
+- **No overselling:** the payment success route reduces `availableKg` with one atomic `findOneAndUpdate({ availableKg: { $gte: qty } })` inside a transaction. If the kg is gone, the order becomes `cancelled` / `refund_pending` and the payment record is kept for the refund. A payment confirmed twice is counted only once.
 - **Server-calculated totals:** `totalAmount` is never taken from the client.
 - **Payments:** Stripe Checkout (test mode), verified on the server before an order is confirmed.
-- **AI assistant:** Google Gemini with a KrishiHaat system instruction and live data from open batches. The API key never leaves the server.
+- **AI assistant:** Google Gemini with a KrishiHaat system instruction and live data from the open batches. The API key never leaves the server.
 - **Dashboard statistics** built with MongoDB aggregation pipelines (`$match`, `$group`, `$sum`, `$lookup`).
 
-> **Payment note:** this project uses **Stripe (test mode)** instead of SSLCommerz, with the mentor's approval.
+> **Payment note:** SSLCommerz sandbox registration was not available, so this project uses **Stripe in test mode**.
 > Test card: `4242 4242 4242 4242`, any future expiry date, any CVC.
+
+## Business Rules
+
+- Only an operator with `isVerified: true` can create a batch, and only from an active crop.
+- A buyer can order only from an `open` batch whose harvest date has not passed. The quantity must be a whole number, at least `minOrderKg` and not more than `availableKg`.
+- `availableKg` goes down only after a validated payment.
+- A batch can be edited only while it is `open`, and deleted only if it has no paid orders.
+- Cancelling an open batch turns its paid orders into `cancelled` with `refund_pending`.
+- A crop used by any batch cannot be deleted. The admin can only deactivate it.
 
 ## Tech Stack
 
@@ -43,7 +52,7 @@ Node.js, Express 5, TypeScript, MongoDB with Mongoose, JWT verification with `jo
 
 ## NPM Packages
 
-**Dependencies:** `express`, `mongoose`, `mongodb`, `cors`, `dotenv`, `jose`, `stripe`, `@google/genai`, `@vercel/functions`, `@types/node`
+**Dependencies:** `express`, `mongoose`, `mongodb`, `cors`, `dotenv`, `jose`, `stripe`, `@google/genai`, `@types/node`
 
 **Dev dependencies:** `typescript`, `tsx`, `nodemon`, `@types/express`, `@types/cors`
 
@@ -73,16 +82,16 @@ The API runs on http://localhost:5000.
 npx tsx src/seed.ts
 ```
 
-Creates the demo accounts, 8 crops, 12 batches (open, sold out, dispatched and delivered) and a few paid orders. The seed signs accounts up through the client's Better Auth endpoint, so the client must be running and both apps must use the same MongoDB database. Check the `authUrl` constant at the top of `src/seed.ts` before running it.
+Creates the demo accounts, 8 crops, 12 batches (open, sold out, dispatched and delivered) and a few paid orders. The seed signs accounts up through the client's Better Auth endpoint, so the client must be reachable and both apps must use the same MongoDB database. Check the `authUrl` constant at the top of `src/seed.ts` before running it. Better Auth allows only a few sign-ups every 10 seconds, so if the seed stops halfway, wait a minute and run it again.
 
 ## Environment Variables
 
-Create a `.env` file in the project root. Never commit it.
+Create a `.env` file in the project root (copy `.env.example`). Never commit it.
 
 | Variable | Purpose |
 |---|---|
 | `PORT` | Port for local development (default `5000`) |
-| `MONGODB_URI` | MongoDB connection string. Use the same database as the client |
+| `MONGODB_URI` | MongoDB connection string, ending with the database name. Use the same database as the client |
 | `CLIENT_URL` | Public URL of the client. It must match the client's `BETTER_AUTH_URL`, **one URL only**, no trailing slash |
 | `SERVER_URL` | Public URL of this server (used for Stripe callbacks) |
 | `STRIPE_SECRET_KEY` | Stripe secret key. Use a `sk_test_...` key |
@@ -123,9 +132,9 @@ All routes start with `/api`. Protected routes need `Authorization: Bearer <jwt>
 
 | Method | Route | Description |
 |---|---|---|
-| GET | `/batches` | Open batches. Query: `search`, `category`, `district`, `sort` (`latest`, `price-asc`, `price-desc`, `harvest-soon`), `page`, `limit`, `available` |
+| GET | `/batches` | Open batches. Query: `search`, `category`, `district`, `sort` (`latest`, `price-asc`, `price-desc`, `harvest-soon`), `page`, `limit` |
 | GET | `/batches/:id` | Batch details |
-| GET | `/crops` | Crop list |
+| GET | `/crops` | Crop list (`?active=true` for active crops only) |
 
 ### Buyer (`verifyToken`, `verifyUser`)
 
@@ -168,11 +177,21 @@ All routes start with `/api`. Protected routes need `Authorization: Bearer <jwt>
 | GET | `/payment/success` | Verifies the Stripe session, confirms the order, reduces `availableKg`, then redirects to the client |
 | GET | `/payment/cancel` | Marks the order as failed and redirects to the client |
 
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `Something went wrong` from every route | The database connection failed. Check `MONGODB_URI` (it must end with the database name) and the Atlas Network Access list |
+| `401 Unauthorized` on protected routes | `CLIENT_URL` does not match the client's `BETTER_AUTH_URL`, or the token expired |
+| CORS error in the browser | `CLIENT_URL` is not exactly the address the browser uses |
+| Stripe redirects to the wrong place | `SERVER_URL` still points to localhost |
+
 ## Deployment
 
 Deployed on Vercel.
 
 - Add the client's production domain to the CORS allowed origins (`CLIENT_URL`).
 - Stripe `success_url` and `cancel_url` point to the deployed server through `SERVER_URL`, never to localhost.
-- Set every environment variable above in the Vercel project settings.
+- Set every environment variable above in the Vercel project settings, then redeploy.
+- Allow access from anywhere (`0.0.0.0/0`) in MongoDB Atlas Network Access, because Vercel IP addresses change.
 - Use the same Vercel function region as the MongoDB Atlas cluster for faster responses.
